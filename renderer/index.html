@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self' file: data:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file: http: https:; img-src 'self' data: file: http: https:; font-src 'self' data: file: http: https:; media-src 'self' data: file: http: https:; frame-src 'self' file: data:;">
+  <title>NeoGriffon</title>
+  <link rel="stylesheet" href="../node_modules/codemirror/lib/codemirror.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="toolbar" id="toolbar">
+    <div class="group">
+      <button class="tb" data-cmd="file.new" title="新建 (Ctrl+N)">新建</button>
+      <button class="tb" data-cmd="file.open" title="打开本地文件 (Ctrl+O)">打开</button>
+      <button class="tb" data-cmd="file.openUrl" title="按网址打开网页 (Ctrl+Shift+O)">网址</button>
+      <button class="tb" data-cmd="file.save" title="保存 (Ctrl+S)">保存</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button class="tb icon" data-cmd="edit.undo" title="撤销 (Ctrl+Z)">↶</button>
+      <button class="tb icon" data-cmd="edit.redo" title="重做 (Ctrl+Y)">↷</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button class="tb" data-cmd="insert.link" title="插入链接 (Ctrl+K)">链接</button>
+      <button class="tb" data-cmd="insert.image" title="插入图片">图片</button>
+      <button class="tb" data-cmd="insert.table" title="插入表格">表格</button>
+      <button class="tb" data-cmd="insert.hr" title="水平线">—</button>
+    </div>
+
+    <div class="sep"></div>
+    <div class="group">
+    <label class="aa-diff hidden" id="aaDiffWrap" title="字符差异上限：页面行与库模板行比较时允许的最大字符差异；越大越容易匹配，越小越严格">
+      <span>字符差异上限</span>
+      <input id="aaDiffLimit" type="number" min="0" max="999" step="1" value="10">
+    </label>
+      <button class="tb" id="toggleAaReplace" data-cmd="view.aaReplace" title="AA 识别替换：匹配整段字符画，替换为文本或图片">AA替换</button>
+      <button class="tb" id="toggleAaLib" data-cmd="view.aaLib" title="AA 库：浏览、搜索、复制或插入 AA">AA库</button>
+  <button class="tb toggle" id="toggleTrans" data-cmd="view.transPanel" title="原文对照：显示原文/译文、校对问题（可拖动/关闭）">原文对照</button>
+  <button class="tb toggle" id="toggleTransTerms" data-cmd="view.transTerms" title="术语库：全文检查、替换和自动高亮">术语库</button>
+      <button class="tb toggle" id="toggleShot" data-cmd="view.toggleShot" title="AA 分割截图：拖红线分段，按段导出同宽 PNG">分割截图</button>
+      <button class="tb" id="standardizeAa" data-cmd="view.standardizeAA" title="一键标准化：日文字体 + 行距 18px">标准化</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="group">
+      <button class="tb" id="toggleStylePanel" data-cmd="view.toggleStylePanel" title="样式面板">样式</button>
+      <button class="tb toggle" id="toggleSource" data-cmd="view.toggleSource" title="切换 源代码 / 所见即所得 (F4)">源代码</button>
+    </div>
+    <div class="find-bar" id="findBar">
+      <input id="findText" type="text" placeholder="查找内容" title="查找内容">
+      <input id="replaceText" type="text" placeholder="替换为" title="替换为">
+      <label class="find-opt"><input type="checkbox" id="findCase"> 区分大小写</label>
+      <button class="btn" id="findPrev">上一个</button>
+      <button class="btn" id="findNext">下一个</button>
+      <button class="btn" id="findReplaceOne">替换</button>
+      <button class="btn" id="findReplaceAll">全部替换</button>
+      <span id="findStatus" class="find-status"></span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="page-area" id="pageArea">
+      <iframe id="editor" sandbox="allow-same-origin allow-forms" title="编辑区" spellcheck="false"></iframe>
+    </div>
+    <div class="source-area hidden" id="sourceArea">
+      <textarea id="source"></textarea>
+    </div>
+
+    <aside class="style-panel dock-left" id="stylePanel">
+      <div class="sp-header">
+        <span>样式</span>
+        <button class="sp-close" id="spClose" title="关闭">×</button>
+      </div>
+      <div class="sp-tabs">
+        <button class="sp-tab active" id="spTabProps" data-tab="props">段落与文字</button>
+        <button class="sp-tab" id="spTabBox" data-tab="box">盒模型</button>
+        <button class="sp-tab" id="spTabCss" data-tab="css">CSS</button>
+      </div>
+      <div class="sp-scroll" id="spProps">
+        <div class="sp-hint" id="spSelection">未选中元素</div>
+
+        <div class="sp-section">应用</div>
+        <div class="sp-loadrow">
+          <button class="btn" id="spLoadStyle" title="读取当前光标/选区处元素的样式到面板">载入格式</button>
+          <button class="btn primary" id="spApplyAllStyles" title="把「段落」「文字」区域的样式应用到选区（空白项跳过）">应用文字样式</button>
+        </div>
+
+        <div class="sp-section">段落</div>
+        <label class="sp-row">段落样式
+          <select id="blockFormat">
+            <option value="p">正文</option>
+            <option value="h1">标题 1</option>
+            <option value="h2">标题 2</option>
+            <option value="h3">标题 3</option>
+            <option value="h4">标题 4</option>
+            <option value="h5">标题 5</option>
+            <option value="h6">标题 6</option>
+            <option value="blockquote">引用</option>
+            <option value="pre">代码块</option>
+          </select>
+        </label>
+        <div class="sp-fmt">
+          <button class="tb" data-cmd="format.ul" title="把当前段落变成无序列表">• 列表</button>
+          <button class="tb" data-cmd="format.ol" title="把当前段落变成有序列表">1. 列表</button>
+          <button class="tb" data-cmd="format.remove" title="清除所选文字的格式">清格式</button>
+          <button class="tb" data-cmd="format.ruby" title="给选中字符加日语式注音">注音</button>
+        </div>
+        <label class="sp-row">对齐
+          <select id="spTextAlign">
+            <option value="">默认</option>
+            <option value="left">左</option>
+            <option value="center">居中</option>
+            <option value="right">右</option>
+            <option value="justify">两端</option>
+          </select>
+        </label>
+        <label class="sp-row">类名 <input id="spClass" type="text" placeholder="class 名称"></label>
+
+        <div class="sp-section">文字</div>
+        <label class="sp-row">字体
+          <span class="sp-font-field">
+            <select id="spFontFamily">
+              <option value="">继承父元素</option>
+              <option value="Microsoft YaHei, sans-serif">微软雅黑</option>
+              <option value="SimSun, serif">宋体</option>
+              <option value="SimHei, sans-serif">黑体</option>
+              <option value="KaiTi, serif">楷体</option>
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value="Consolas, monospace">等宽</option>
+            </select>
+            <button type="button" class="btn sp-color-apply" id="spFontApply" title="把当前字体应用到选区">应用</button>
+          </span>
+        </label>
+        <div class="sp-duo">
+          <label class="sp-row">字号 <input id="spFontSize" type="text" placeholder="16px"></label>
+          <label class="sp-row">行高 <input id="spLineHeight" type="text" placeholder="1.75"></label>
+        </div>
+        <div class="sp-duo">
+          <label class="sp-row">字色
+            <span class="sp-color-field">
+              <input id="spColor" type="color" value="#24292f">
+              <button type="button" class="btn sp-color-apply" id="spColorApply" title="把当前字色应用到选区">应用</button>
+            </span>
+          </label>
+          <label class="sp-row">底色
+            <span class="sp-color-field">
+              <input id="spBackColor" type="color" value="#ffffff">
+              <button type="button" class="btn sp-color-apply" id="spBackColorApply" title="把当前底色应用到选区">应用</button>
+            </span>
+          </label>
+        </div>
+        <div class="sp-fmt">
+          <button class="tb fmt" data-cmd="format.bold" title="加粗 (Ctrl+B)"><b>B</b></button>
+          <button class="tb fmt" data-cmd="format.italic" title="斜体 (Ctrl+I)"><i>I</i></button>
+          <button class="tb fmt" data-cmd="format.underline" title="下划线 (Ctrl+U)"><u>U</u></button>
+          <button class="tb fmt" data-cmd="format.strike" title="删除线"><s>S</s></button>
+        </div>
+
+        <div class="sp-section">其他</div>
+        <div class="sp-actions">
+          <button class="btn" id="spClearInline">清除行内样式</button>
+        </div>
+      </div>
+
+      <div class="sp-scroll hidden" id="spBox">
+        <div class="sp-section">盒模型（尺寸 / 间距 / 边框）</div>
+        <label class="sp-row">宽度 <input id="spWidth" type="text" placeholder="auto / 60%"></label>
+        <label class="sp-row">外边距 <input id="spMargin" type="text" placeholder="0 / 10px 20px"></label>
+        <label class="sp-row">内边距 <input id="spPadding" type="text" placeholder="0 / 10px 20px"></label>
+        <div class="sp-duo">
+          <label class="sp-row">边框粗细 <input id="spBorderWidth" type="text" placeholder="1px"></label>
+          <label class="sp-row">线型
+            <select id="spBorderStyle">
+              <option value="">默认</option>
+              <option value="none">无</option>
+              <option value="solid">实线</option>
+              <option value="dashed">虚线</option>
+              <option value="dotted">点线</option>
+              <option value="double">双线</option>
+            </select>
+          </label>
+        </div>
+        <div class="sp-duo">
+          <label class="sp-row">边框颜色
+            <span class="sp-color-field">
+              <input id="spBorderColor" type="color" value="#d0d7de">
+            </span>
+          </label>
+          <label class="sp-row">圆角 <input id="spRadius" type="text" placeholder="4px"></label>
+        </div>
+        <div class="sp-actions">
+          <button class="btn primary" id="spBorderApply" title="把边框粗细/线型/颜色/圆角应用到光标所在段落">应用边框/圆角</button>
+        </div>
+        <div class="sp-loadhint">宽度、外边距、内边距在修改后生效；边框和圆角点上面的按钮。它们都作用于光标所在的段落，留空即清除对应属性。</div>
+
+      </div>
+
+      <div class="sp-scroll hidden" id="spCss">
+        <div class="sp-hint">编辑文档内的 &lt;style&gt; 样式表，点「应用」后立即生效并随文档保存。</div>
+        <textarea id="spCssText" class="sp-css-text" spellcheck="false" placeholder="body { color: #333; }"></textarea>
+        <div class="sp-actions">
+          <button class="btn primary" id="spCssApply">应用样式表</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="trans-float hidden" id="transFloat">
+    <div class="trans-float-head" id="transFloatHead"><span>原文对照</span><button class="sp-close" id="transFloatClose" title="关闭">×</button></div>
+    <div class="trans-tabs">
+      <button class="btn trans-tab active" data-tab="compare">对照</button>
+      <button class="btn trans-tab" data-tab="terms">术语</button>
+    </div>
+    <div class="trans-status" id="transStatus"></div>
+    <div class="trans-body">
+      <div class="trans-pane" id="transPaneCompare">
+        <div class="sp-actions">
+          <button class="btn" id="transSelectAll">全选</button>
+          <button class="btn" id="transSelectClear">清除</button>
+          <button class="btn primary" id="transCopySel">复制</button>
+          <button class="btn" id="transApplyTextStyle" title="把左侧栏的文字样式应用到勾选的行">应用文字样式</button>
+          <button class="btn" id="transRecordRefresh">记录/刷新</button>
+          <label class="trans-only"><input type="checkbox" id="transOnlyProblem"> 只看问题</label>
+          <button class="btn" id="transIgnoreClear">清忽略</button>
+        </div>
+        <div class="trans-list" id="transCompareList"></div>
+      </div>
+      <div class="trans-pane hidden" id="transPaneTerms">
+        <div class="sp-actions">
+          <div class="ng-lib-select" id="transTermsLibBox">
+            <button class="btn" id="transTermsLibBtn" title="切换术语库"><span id="transTermsLibName">默认</span> ▾</button>
+            <div class="trans-list ng-lib-menu hidden" id="transTermsLibMenu"></div>
+          </div>
+          <button class="btn" id="transTermsNewLib">新建库</button>
+        </div>
+        <div class="sp-hint">每行一条：日文=中文（如 無惨=无惨）</div>
+        <textarea id="transTermsText" class="trans-terms" spellcheck="false"></textarea>
+        <div class="sp-actions">
+          <button class="btn" id="transTermsSave">保存术语</button>
+          <button class="btn" id="transTermsCheck">检查命中</button>
+          <button class="btn primary" id="transTermsApply">一键替换</button>
+          <button class="btn" id="transTermsRestoreOne">还原特定术语</button>
+          <button class="btn" id="transTermsRestoreAll">还原所有术语</button>
+        </div>
+        <div class="trans-list" id="transTermsList"></div>
+      </div>
+  </div>
+  </div>
+  <footer class="statusbar">
+    <span id="statusMode">所见即所得</span>
+    <span class="status-sep"></span>
+    <span id="statusWords">0 字</span>
+    <span class="spacer"></span>
+    <span id="statusFile" class="status-file">未命名文档</span>
+  </footer>
+
+  <div class="context-menu hidden" id="ngContextMenu"></div>
+
+
+
+  <div class="shot-bar hidden" id="shotBar">
+    <span class="shot-hint">分割截图：拖横向红线定上下分段，拖左右竖线定宽度；右键红线可删除该分割线</span>
+    <label class="shot-zoom">缩放
+      <select id="shotZoom">
+        <option value="1">100%</option>
+        <option value="0.8">80%</option>
+        <option value="0.67">67%</option>
+        <option value="0.5">50%</option>
+      </select>
+      <span id="shotZoomLabel" class="shot-zoom-val">100%</span>
+    </label>
+    <button class="btn" id="shotAdd">添加分割线</button>
+    <button class="btn" id="shotEqual">自动等分</button>
+    <button class="btn" id="shotClear">清空</button>
+    <span class="spacer"></span>
+    <button class="btn primary" id="shotRun">开始截图</button>
+    <button class="btn" id="shotExit">退出</button>
+  </div>
+
+  <div class="modal-backdrop hidden" id="aaLibBackdrop">
+    <div class="modal aa-lib-modal">
+      <div class="modal-title aa-lib-title"><span>AA 库</span><button class="aa-lib-x" id="aaLibX" title="关闭">✕</button></div>
+      <div class="aa-lib-body">
+        <div class="aa-lib-status" id="aaLibProgress">未加载</div>
+        <div class="aa-lib-row">
+          <input id="aaLibSearch" type="text" placeholder="搜索名称 / 分类…" class="aa-lib-search-input">
+          <button class="btn" id="aaLibSearchBtn">搜索</button>
+          <button class="btn" id="aaLibMoreBtn">加载更多</button>
+          <select id="aaLibCat" class="aa-lib-cat-select"><option value="">全部分类</option></select>
+        </div>
+        <div class="aa-lib-main">
+          <div class="aa-lib-left" style="flex:0 0 340px;max-width:340px;min-width:340px;display:flex;flex-direction:column;gap:8px;min-height:0;">
+            <div class="aa-lib-row">
+              <input id="aaLibNewGroupName" type="text" class="aa-lib-search-input" placeholder="新分组名称（可留空）">
+              <button class="btn" id="aaLibNewGroupBtn">新建分组</button>
+            </div>
+            <div class="aa-lib-list" id="aaLibList" style="flex:1 1 auto;height:auto;max-height:none;overflow-y:auto;"></div>
+          </div>
+          <div class="aa-lib-preview" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;">
+            <div class="aa-lib-pieces" id="aaLibPieces"></div>
+            <textarea id="aaLibPreview" class="aa-lib-log" readonly spellcheck="false"></textarea>
+            <div class="aa-lib-newbox">
+              <textarea id="aaLibNewText" class="aa-lib-newtext" spellcheck="false" placeholder="把要收藏的 AA 粘贴到这里，然后点「添加 AA」（只能加到自建分组）"></textarea>
+              <div class="aa-lib-row">
+                <button class="btn primary" id="aaLibAddAaBtn">添加 AA</button>
+                <button class="btn" id="aaLibPickDirBtn">选择库目录</button>
+              </div>
+            </div>
+            <div class="aa-lib-row">
+              <button class="btn" id="aaLibCopyBtn">复制</button>
+              <button class="btn primary" id="aaLibInsertBtn">插入到光标</button>
+              <button class="btn" id="aaLibCloseBtn">关闭</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop hidden" id="aaReplaceBackdrop">
+    <div class="modal aa-replace-modal">
+      <div class="modal-title">AA 识别替换</div>
+      <div class="aa-replace-body">
+        <label class="aa-label">原 AA（粘贴不带右侧文字的纯字符画）</label>
+        <textarea id="aaReplaceFrom" spellcheck="false" wrap="off" placeholder="把纯字符画粘贴到这里"></textarea>
+        <div class="aa-replace-navrow">
+          <button class="btn" id="aaReplacePrev">↑ 上一个</button>
+          <button class="btn" id="aaReplaceNext">↓ 下一个</button>
+          <span class="aa-replace-info" id="aaReplaceNavInfo">↑/↓ 切换页面里的 AA（在「原AA」框内请用 Ctrl+↑/↓）</span>
+        </div>
+        <label class="aa-label">替换 AA（字符画文本；或使用下面的图片）</label>
+        <textarea id="aaReplaceTo" spellcheck="false" wrap="off" placeholder="替换成的字符画文本"></textarea>
+        <div class="aa-replace-imgrow">
+          <button class="btn" id="aaReplacePickImg">选择图片…</button>
+          <button class="btn" id="aaReplacePasteImg">从剪贴板粘贴图片</button>
+          <button class="btn" id="aaReplaceClearImg">清除图片</button>
+          <span class="aa-replace-info" id="aaReplaceImgInfo">未选择图片</span>
+        </div>
+        <div class="aa-replace-preview hidden" id="aaReplacePreviewWrap"><img id="aaReplacePreview" alt=""></div>
+        <label class="aa-replace-check"><input type="checkbox" id="aaReplaceFill"> 图片拉伸填满字符画区域（默认保持比例居中）</label>
+        <div class="aa-replace-tolrow">
+          <label>模糊匹配：每行允许差异
+            <input id="aaReplaceTolerance" type="number" min="0" max="50" step="1" value="5"> 个字符
+          </label>
+          <span class="aa-replace-info">（默认 5；0 = 精确匹配）</span>
+        </div>
+        <div class="sp-hint" id="aaReplaceStatus">会扫描全文，按行匹配原 AA（忽略右侧追加的文字），并替换为替换内容。</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="aaReplaceCancel">取消</button>
+        <button class="btn primary" id="aaReplaceOk">确定</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop hidden" id="aaBackdrop">
+    <div class="modal aa-modal">
+      <div class="modal-title">AA 文本编辑</div>
+      <div class="aa-body">
+        <div class="sp-hint" id="aaInfo">正在识别…</div>
+        <label class="aa-label">整块原文（可逐行编辑）</label>
+        <textarea id="aaText" spellcheck="false" wrap="off"></textarea>
+        <label class="aa-label">识别出的文字（已合并，编辑后按原位置回填）</label>
+        <textarea id="aaTextMerged" spellcheck="false" wrap="off" class="aa-merged"></textarea>
+        <div class="aa-actions">
+          <button class="btn" id="aaReDetect">重新识别文字</button>
+          <button class="btn" id="aaMergeAll">合并为一段</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="aaCancel">取消</button>
+        <button class="btn primary" id="aaApply">应用</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal" id="modal">
+      <div class="modal-title" id="modalTitle">提示</div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-actions">
+        <button class="btn" id="modalCancel">取消</button>
+        <button class="btn primary" id="modalOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../node_modules/codemirror/lib/codemirror.js"></script>
+  <script src="../node_modules/codemirror/mode/xml/xml.js"></script>
+  <script src="../node_modules/codemirror/mode/javascript/javascript.js"></script>
+  <script src="../node_modules/codemirror/mode/css/css.js"></script>
+  <script src="../node_modules/codemirror/mode/htmlmixed/htmlmixed.js"></script>
+  <script src="aa-core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

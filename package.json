@@ -1,0 +1,21 @@
+{
+  "name": "neogriffon",
+  "productName": "NeoGriffon",
+  "version": "1.31.0",
+  "description": "NeoGriffon — 用现代 Chromium 内核重写的 BlueGriffon 式所见即所得 HTML 编辑器",
+  "main": "main.js",
+  "author": "NeoGriffon Project",
+  "license": "MPL-2.0",
+  "scripts": {
+    "start": "electron .",
+    "selftest": "electron . --selftest",
+    "verify:aa": "node tools/aa-verify.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.2.3"
+  },
+  "dependencies": {
+    "codemirror": "5.65.16",
+    "jszip": "^3.10.2"
+  }
+}
