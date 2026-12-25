@@ -47,7 +47,7 @@
 
 ### AA 相关
 
-- **AA库**：按名称/分类搜索，预览后复制或插入到光标；AA 数据为外置大库（见下），不随仓库分发
+- **AA库**：按名称/分类搜索，预览后复制或插入到光标
 - **AA替换**（工具栏「AA替换」）：按 AA 库匹配整段字符画，替换为文本或图片，带预览、前后导航和容差设置
 - **分割截图**（工具栏「分割截图」）：拖横向红线定上下分段、拖左右竖线定宽度，按段导出同宽 PNG；右键红线可删除该线
 - **标准化**（工具栏「标准化」）、视图 → 强制日文字体 / 行距设置：给 AA 页面统一日文字体与 18px 行距
@@ -85,7 +85,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-portable.ps1
 
 输出 `发布\NeoGriffon\`（约 312MB，整个文件夹可复制到任意位置或其他 64 位 Windows 电脑，无需安装）。
 
-> 仓库的 `.gitignore` 排除了 `发布/`、`node_modules/`、`.userdata/`、测试输出和语料，别人拿到仓库后需要自己 `安装依赖.bat` + 构建一次。更新已有便携版时，**先备份便携版 `resources\app\.userdata\`**（术语库、自动保存、日志等都在这里；重新构建会清空整个输出目录）。
+> 仓库的 `.gitignore` 排除了 `发布/`、`node_modules/`、`.userdata/`、测试输出和语料；克隆后需要自己执行 `安装依赖.bat`，需要便携版再执行 `构建便携版.bat`。
 
 ### 环境兼容说明
 
@@ -94,7 +94,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-portable.ps1
 ### 代理 / 网络说明
 
 - 「打开网址」优先用对话框里手动填写的代理（支持 `127.0.0.1:10081`、`http://...`、`http=...;https=...`），再试 Windows 系统代理，最后直连
-- 每次打开网址的尝试记录在 `.userdata/urlfetch.log`（便携版在 `resources/app/.userdata/`）
 
 ## 自检 / 回归
 
@@ -149,13 +148,7 @@ NeoGriffon/
 - EPUB 目前为单文件整篇（未按标题拆章节、目录为单条）
 - 未做：多标签编辑、拼写检查配置、深色主题、应用图标与签名安装包
 - 图片以 data URL 内嵌，大图会让 HTML 变大
-- 术语库、自动保存、调试日志位于应用目录 `.userdata/` 内；替换/重新构建便携版前请先备份
 
-## AA 库
-
-- 数据来源：「やる夫スレ用MLT収集所」v32.0（AAHub 分发的まとめZIP）：14984 个组、约 120.9 万条 AA、153 万条识别签名；完整库约 657MB，**外置提供，不随仓库分发**
-- 数据位置默认在应用 userData 下的 `aa-lib/`（`index.json` + `packs/*.json.gz` + `art-sigs.bin`），可在 AA库界面切换目录；便携版对应 `resources/app/.userdata/aa-lib/`
-- AA 由日本 AA 社区匿名创作整理，无明确授权协议，仅供研究与个人使用
 
 ## 许可与致谢
 
